@@ -16,12 +16,14 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
-  const fillDoctorDemo = () => {
+  const [selectedDoctorEmail, setSelectedDoctorEmail] = useState('doctor@medislot.com');
+
+  const fillDoctorDemo = (chosenEmail = selectedDoctorEmail) => {
     setMode('login');
-    setEmail('doctor@medislot.com');
+    setEmail(chosenEmail);
     setPassword('Doctor@123');
     setError('');
-    setSuccess('Doctor credentials filled. Click Login to open the Doctor Dashboard.');
+    setSuccess(`Filled credentials for ${chosenEmail}. Click Login to open the Doctor Dashboard.`);
   };
 
   const handleSubmit = async (e) => {
@@ -122,16 +124,29 @@ export default function LoginPage() {
         <div className="demo-access-box">
           <h3>Want to inspect the Doctor Perspective?</h3>
           <div className="demo-creds">
-            Seeded Doctor Account: <strong>doctor@medislot.com</strong> /{' '}
-            <strong>Doctor@123</strong>
+            Choose any clinic doctor account (Password: <strong>Doctor@123</strong>):
           </div>
-          <button
-            type="button"
-            className="btn btn-banner btn-sm"
-            onClick={fillDoctorDemo}
-          >
-            Fill Doctor Login Credentials
-          </button>
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+            <select
+              aria-label="Select demo doctor account"
+              className="form-control"
+              style={{ flex: '1 1 200px', padding: '0.45rem 0.6rem', fontSize: '0.86rem' }}
+              value={selectedDoctorEmail}
+              onChange={(e) => setSelectedDoctorEmail(e.target.value)}
+            >
+              <option value="doctor@medislot.com">Dr. Ananya Sharma (doctor@medislot.com)</option>
+              <option value="rohan@medislot.com">Dr. Rohan Mehta (rohan@medislot.com)</option>
+              <option value="kavita@medislot.com">Dr. Kavita Nair (kavita@medislot.com)</option>
+              <option value="vikram@medislot.com">Dr. Vikram Joshi (vikram@medislot.com)</option>
+            </select>
+            <button
+              type="button"
+              className="btn btn-banner btn-sm"
+              onClick={() => fillDoctorDemo(selectedDoctorEmail)}
+            >
+              Fill Doctor Credentials
+            </button>
+          </div>
         </div>
       </div>
 

@@ -164,9 +164,9 @@ Measured directly from `npm run build` (`vite build`) before and after applying 
 | Build Variant | Main JS Bundle | Gzip Size | Separate `DoctorPanel` Chunk |
 | --- | --- | --- | --- |
 | Baseline (Eager import, initial UI) | `index-Dymz_T5J.js` — **183.99 kB** | 58.61 kB | None (bundled in main chunk) |
-| After `React.lazy` + `Suspense` | `index-6mg7Pkse.js` — **185.64 kB** | 59.37 kB | `DoctorPanel-C1cQQVJg.js` — **9.02 kB** (gzip: 2.84 kB) |
+| After `React.lazy` + `Suspense` | `index-HGzmXWFA.js` — **186.32 kB** | 59.58 kB | `DoctorPanel-BLDKYmYG.js` — **9.02 kB** (gzip: 2.84 kB) |
 
-`dist/index.html` references only `index-6mg7Pkse.js`, so `DoctorPanel-C1cQQVJg.js` is requested only when an authenticated `doctor` user navigates to `/doctor`.
+`dist/index.html` references only `index-HGzmXWFA.js`, so `DoctorPanel-BLDKYmYG.js` is requested only when an authenticated `doctor` user navigates to `/doctor`.
 
 ## 13. Cache MISS / HIT Measurement (Task 5B)
 
@@ -204,7 +204,11 @@ When MediSlot scales to three backend instances behind a load balancer, in-memor
 
 ## 17. Sample Logins & Seeded Doctors
 
-- **Seeded Doctor Account:** `doctor@medislot.com` / `Doctor@123` (role: `doctor`)
+- **Seeded Doctor Accounts** *(password for all: `Doctor@123`, role: `doctor`)*:
+  - `doctor@medislot.com` — Dr. Ananya Sharma
+  - `rohan@medislot.com` — Dr. Rohan Mehta
+  - `kavita@medislot.com` — Dr. Kavita Nair
+  - `vikram@medislot.com` — Dr. Vikram Joshi
 - **Patient Account:** Register via `/` ("Patient Register" tab) or `POST /api/v1/auth/register`.
 - **Seeded Doctors:**
   - `Dr. Ananya Sharma` — Cardiology — ₹1200 (`isAvailable: true`)

@@ -51,21 +51,45 @@ async function seedDatabase() {
     }
   }
 
-  // Idempotently seed a clinic doctor login account for testing doctor-only routes
-  const doctorEmail = 'doctor@medislot.com';
-  const existingDoctorUser = await User.findOne({ email: doctorEmail });
-  if (!existingDoctorUser) {
-    const hashedPassword = await bcrypt.hash('Doctor@123', 10);
-    await User.create({
+  // Idempotently seed clinic doctor login accounts for testing doctor-only routes
+  const doctorAccounts = [
+    {
       name: 'Dr. Ananya Sharma',
-      email: doctorEmail,
-      password: hashedPassword,
-      phone: '9876543210',
-      role: 'doctor'
-    });
-    console.log('[SEED] Created doctor account: doctor@medislot.com');
-  } else {
-    console.log('[SEED] Doctor account already exists: doctor@medislot.com');
+      email: 'doctor@medislot.com',
+      phone: '9876543210'
+    },
+    {
+      name: 'Dr. Rohan Mehta',
+      email: 'rohan@medislot.com',
+      phone: '9876543211'
+    },
+    {
+      name: 'Dr. Kavita Nair',
+      email: 'kavita@medislot.com',
+      phone: '9876543212'
+    },
+    {
+      name: 'Dr. Vikram Joshi',
+      email: 'vikram@medislot.com',
+      phone: '9876543213'
+    }
+  ];
+
+  const hashedDoctorPassword = await bcrypt.hash('Doctor@123', 10);
+  for (const acc of doctorAccounts) {
+    const existingDoctorUser = await User.findOne({ email: acc.email });
+    if (!existingDoctorUser) {
+      await User.create({
+        name: acc.name,
+        email: acc.email,
+        password: hashedDoctorPassword,
+        phone: acc.phone,
+        role: 'doctor'
+      });
+      console.log(`[SEED] Created doctor account: ${acc.email}`);
+    } else {
+      console.log(`[SEED] Doctor account already exists: ${acc.email}`);
+    }
   }
 
   console.log(
