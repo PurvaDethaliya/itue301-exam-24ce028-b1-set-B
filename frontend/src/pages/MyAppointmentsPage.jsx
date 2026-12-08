@@ -16,7 +16,7 @@ const STATUS_OPTIONS = [
 const VISIT_TYPE_OPTIONS = ['All', 'in-person', 'video'];
 
 export default function MyAppointmentsPage() {
-  const { token, logout } = useAuth();
+  const { user, token, logout } = useAuth();
   const navigate = useNavigate();
 
   const [appointments, setAppointments] = useState([]);
@@ -116,11 +116,48 @@ export default function MyAppointmentsPage() {
     return matchesStatus && matchesVisitType;
   });
 
+  // Compute summary KPI metrics directly from fetched appointments
+  const bookedCount = appointments.filter((a) => a.status === 'booked').length;
+  const activeCount = appointments.filter(
+    (a) => a.status === 'checked-in' || a.status === 'in-consultation'
+  ).length;
+  const completedCount = appointments.filter((a) => a.status === 'completed').length;
+
   return (
     <section>
-      <div className="page-header">
-        <h1>My Appointments</h1>
-        <p>View, filter, and manage your scheduled clinic visits.</p>
+      <div className="dashboard-banner">
+        <div>
+          <h1>Patient Dashboard — {user?.name || 'My Appointments'}</h1>
+          <p>Monitor consultation status, filter visits, or book a new slot.</p>
+        </div>
+        <div className="banner-actions">
+          <Link to="/book" className="btn btn-banner btn-sm">
+            + Book New Appointment
+          </Link>
+        </div>
+      </div>
+
+      <div className="stats-grid">
+        <div className="stat-card">
+          <span className="stat-label">Total Bookings</span>
+          <span className="stat-value">{appointments.length}</span>
+          <span className="stat-sub">All recorded visits</span>
+        </div>
+        <div className="stat-card teal">
+          <span className="stat-label">Upcoming</span>
+          <span className="stat-value">{bookedCount}</span>
+          <span className="stat-sub">Ready for check-in</span>
+        </div>
+        <div className="stat-card amber">
+          <span className="stat-label">In Progress</span>
+          <span className="stat-value">{activeCount}</span>
+          <span className="stat-sub">Checked-in / Consulting</span>
+        </div>
+        <div className="stat-card green">
+          <span className="stat-label">Completed</span>
+          <span className="stat-value">{completedCount}</span>
+          <span className="stat-sub">Finished consultations</span>
+        </div>
       </div>
 
       <div className="filters-bar">

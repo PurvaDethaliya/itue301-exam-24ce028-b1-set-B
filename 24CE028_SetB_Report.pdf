@@ -64,7 +64,7 @@ endobj
 << /Type /Page /Parent 3 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> /Contents 4 0 R >>
 endobj
 6 0 obj
-<< /Length 3889 >>
+<< /Length 3950 >>
 stream
 BT /F1 10 Tf 48 790 Td (- Concurrent Race / 11000 \(409\): Promise.all\(\) two simultaneous bookings for same) Tj ET
 BT /F1 10 Tf 48 776 Td (doctor/date/slot -> [201, 409]) Tj ET
@@ -72,42 +72,43 @@ BT /F1 10 Tf 48 760 Td (- CastError \(400\): Invalid ObjectId "not-an-object-id"
 BT /F1 10 Tf 48 746 Td (value "not-an-object-id" at path "_id") Tj ET
 BT /F2 12 Tf 48 724 Td (6. Measured Performance Results) Tj ET
 BT /F1 10 Tf 48 708 Td (A. Lazy-Loading Bundle Sizes \(Vite npm run build\):) Tj ET
-BT /F1 10 Tf 48 692 Td (  - Baseline \(eager DoctorPanel\): index-Dymz_T5J.js = 183.99 kB \(gzip: 58.61 kB\)) Tj ET
-BT /F1 10 Tf 48 676 Td (- Lazy \(React.lazy + Suspense\): index-BcJRwpKc.js = 181.00 kB \(gzip: 58.29 kB\) +) Tj ET
-BT /F1 10 Tf 48 662 Td (DoctorPanel-BpIWPAns.js = 4.36 kB \(gzip: 1.46 kB\)) Tj ET
-BT /F1 10 Tf 48 646 Td (B. Cache MISS vs HIT Response Times \(GET /api/v1/doctors\):) Tj ET
-BT /F1 10 Tf 48 630 Td (  - MISS: Run 1 = 12.60 ms | Run 2 = 7.09 ms | Run 3 = 5.97 ms | Average = 8.55 ms) Tj ET
-BT /F1 10 Tf 48 614 Td (  - HIT : Run 1 = 5.31 ms  | Run 2 = 3.02 ms | Run 3 = 2.66 ms | Average = 3.66 ms) Tj ET
-BT /F1 10 Tf 48 598 Td (- Interpretation: Serving cached doctors from node-cache eliminates MongoDB query) Tj ET
-BT /F1 10 Tf 48 584 Td (latency and halves average response time \(8.55 ms -> 3.66 ms\).) Tj ET
-BT /F1 10 Tf 48 568 Td (C. EventEmitter Non-Blocking Console Evidence:) Tj ET
-BT /F1 10 Tf 48 552 Td ([REMINDER] start [2026-12-08T09:01:20.201Z] Appointment MS1796720480192225 \(Dr. Ananya) Tj ET
-BT /F1 10 Tf 48 538 Td (Sharma, 2026-12-25 09:00\)) Tj ET
-BT /F1 10 Tf 48 522 Td (  [POST] [/api/v1/appointments] [201] [13.19 ms]) Tj ET
-BT /F1 10 Tf 48 506 Td ([REMINDER] done [2026-12-08T09:01:22.215Z] Simulated SMS reminder dispatched for) Tj ET
-BT /F1 10 Tf 48 492 Td (MS1796720480192225) Tj ET
-BT /F2 12 Tf 48 470 Td (7. Multi-Instance Scaling Analysis) Tj ET
-BT /F1 10 Tf 48 454 Td (Across three load-balanced backend instances, process-local node-cache diverges when one) Tj ET
-BT /F1 10 Tf 48 440 Td (instance invalidates doctors:all, process-local EventEmitter events cannot reach workers) Tj ET
-BT /F1 10 Tf 48 426 Td (on other instances, and simultaneous bookings can race across processes. Replacing) Tj ET
-BT /F1 10 Tf 48 412 Td (node-cache with shared Redis, replacing EventEmitter with a durable message broker) Tj ET
-BT /F1 10 Tf 48 398 Td (\(BullMQ/RabbitMQ/Redis Streams\), and enforcing atomic DB unique constraints keeps every) Tj ET
-BT /F1 10 Tf 48 384 Td (backend instance stateless and horizontally scalable.) Tj ET
-BT /F2 12 Tf 48 362 Td (8. Mandatory Screenshot Checklist \(Manual Capture Slots\)) Tj ET
-BT /F1 10 Tf 48 346 Td ([ ] 1. MyAppointmentsPage showing AppointmentCards, status badges, VIDEO tag, and both) Tj ET
-BT /F1 10 Tf 48 332 Td (filters) Tj ET
-BT /F1 10 Tf 48 316 Td ([ ] 2. Postman POST /api/v1/appointments returning 201 Created) Tj ET
-BT /F1 10 Tf 48 300 Td ([ ] 3. Postman 409 Conflict response for a double-booked slot) Tj ET
-BT /F1 10 Tf 48 284 Td ([ ] 4. Build output showing separate DoctorPanel-*.js chunk \(verified in CLI\)) Tj ET
-BT /F1 10 Tf 48 268 Td ([ ] 5. Chrome DevTools Network tab under Slow 3G showing DoctorPanel chunk downloaded) Tj ET
-BT /F1 10 Tf 48 254 Td (only on /doctor) Tj ET
-BT /F1 10 Tf 48 238 Td ([ ] 6. Postman X-Cache: MISS and X-Cache: HIT response headers) Tj ET
-BT /F1 10 Tf 48 222 Td ([ ] 7. Server console log showing POST 201 response before [REMINDER] done \(verified in) Tj ET
-BT /F1 10 Tf 48 208 Td (CLI\)) Tj ET
-BT /F1 10 Tf 48 192 Td ([ ] 8. MongoDB Compass / Atlas showing a saved Appointment document) Tj ET
-BT /F2 12 Tf 48 170 Td (9. Conclusion) Tj ET
-BT /F1 10 Tf 48 154 Td (All five ITUE301 AWDF Set B tasks are implemented, verified against live MongoDB 8.2,) Tj ET
-BT /F1 10 Tf 48 140 Td (and documented with genuine measurements.) Tj ET
+BT /F1 10 Tf 48 692 Td (- Baseline \(eager DoctorPanel, initial UI\): index-Dymz_T5J.js = 183.99 kB \(gzip: 58.61) Tj ET
+BT /F1 10 Tf 48 678 Td (kB\)) Tj ET
+BT /F1 10 Tf 48 662 Td (- Lazy \(React.lazy + Suspense, final dashboard UI\): index-6mg7Pkse.js = 185.64 kB \(gzip:) Tj ET
+BT /F1 10 Tf 48 648 Td (59.37 kB\) + DoctorPanel-C1cQQVJg.js = 9.02 kB \(gzip: 2.84 kB\)) Tj ET
+BT /F1 10 Tf 48 632 Td (B. Cache MISS vs HIT Response Times \(GET /api/v1/doctors\):) Tj ET
+BT /F1 10 Tf 48 616 Td (  - MISS: Run 1 = 12.60 ms | Run 2 = 7.09 ms | Run 3 = 5.97 ms | Average = 8.55 ms) Tj ET
+BT /F1 10 Tf 48 600 Td (  - HIT : Run 1 = 5.31 ms  | Run 2 = 3.02 ms | Run 3 = 2.66 ms | Average = 3.66 ms) Tj ET
+BT /F1 10 Tf 48 584 Td (- Interpretation: Serving cached doctors from node-cache eliminates MongoDB query) Tj ET
+BT /F1 10 Tf 48 570 Td (latency and halves average response time \(8.55 ms -> 3.66 ms\).) Tj ET
+BT /F1 10 Tf 48 554 Td (C. EventEmitter Non-Blocking Console Evidence:) Tj ET
+BT /F1 10 Tf 48 538 Td ([REMINDER] start [2026-12-08T09:01:20.201Z] Appointment MS1796720480192225 \(Dr. Ananya) Tj ET
+BT /F1 10 Tf 48 524 Td (Sharma, 2026-12-25 09:00\)) Tj ET
+BT /F1 10 Tf 48 508 Td (  [POST] [/api/v1/appointments] [201] [13.19 ms]) Tj ET
+BT /F1 10 Tf 48 492 Td ([REMINDER] done [2026-12-08T09:01:22.215Z] Simulated SMS reminder dispatched for) Tj ET
+BT /F1 10 Tf 48 478 Td (MS1796720480192225) Tj ET
+BT /F2 12 Tf 48 456 Td (7. Multi-Instance Scaling Analysis) Tj ET
+BT /F1 10 Tf 48 440 Td (Across three load-balanced backend instances, process-local node-cache diverges when one) Tj ET
+BT /F1 10 Tf 48 426 Td (instance invalidates doctors:all, process-local EventEmitter events cannot reach workers) Tj ET
+BT /F1 10 Tf 48 412 Td (on other instances, and simultaneous bookings can race across processes. Replacing) Tj ET
+BT /F1 10 Tf 48 398 Td (node-cache with shared Redis, replacing EventEmitter with a durable message broker) Tj ET
+BT /F1 10 Tf 48 384 Td (\(BullMQ/RabbitMQ/Redis Streams\), and enforcing atomic DB unique constraints keeps every) Tj ET
+BT /F1 10 Tf 48 370 Td (backend instance stateless and horizontally scalable.) Tj ET
+BT /F2 12 Tf 48 348 Td (8. Mandatory Screenshot Checklist \(Manual Capture Slots\)) Tj ET
+BT /F1 10 Tf 48 332 Td ([ ] 1. MyAppointmentsPage showing AppointmentCards, status badges, VIDEO tag, and both) Tj ET
+BT /F1 10 Tf 48 318 Td (filters) Tj ET
+BT /F1 10 Tf 48 302 Td ([ ] 2. Postman POST /api/v1/appointments returning 201 Created) Tj ET
+BT /F1 10 Tf 48 286 Td ([ ] 3. Postman 409 Conflict response for a double-booked slot) Tj ET
+BT /F1 10 Tf 48 270 Td ([ ] 4. Build output showing separate DoctorPanel-*.js chunk \(verified in CLI\)) Tj ET
+BT /F1 10 Tf 48 254 Td ([ ] 5. Chrome DevTools Network tab under Slow 3G showing DoctorPanel chunk downloaded) Tj ET
+BT /F1 10 Tf 48 240 Td (only on /doctor) Tj ET
+BT /F1 10 Tf 48 224 Td ([ ] 6. Postman X-Cache: MISS and X-Cache: HIT response headers) Tj ET
+BT /F1 10 Tf 48 208 Td ([ ] 7. Server console log showing POST 201 response before [REMINDER] done \(verified in) Tj ET
+BT /F1 10 Tf 48 194 Td (CLI\)) Tj ET
+BT /F1 10 Tf 48 178 Td ([ ] 8. MongoDB Compass / Atlas showing a saved Appointment document) Tj ET
+BT /F2 12 Tf 48 156 Td (9. Conclusion) Tj ET
+BT /F1 10 Tf 48 140 Td (All five ITUE301 AWDF Set B tasks are implemented, verified against live MongoDB 8.2,) Tj ET
+BT /F1 10 Tf 48 126 Td (and documented with genuine measurements.) Tj ET
 endstream
 endobj
 7 0 obj
@@ -125,10 +126,10 @@ xref
 0000000217 00000 n 
 0000005105 00000 n 
 0000005241 00000 n 
-0000009182 00000 n 
-0000009318 00000 n 
+0000009243 00000 n 
+0000009379 00000 n 
 trailer
 << /Size 9 /Root 8 0 R >>
 startxref
-9367
+9428
 %%EOF

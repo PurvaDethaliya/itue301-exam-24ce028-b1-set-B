@@ -16,6 +16,14 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
+  const fillDoctorDemo = () => {
+    setMode('login');
+    setEmail('doctor@medislot.com');
+    setPassword('Doctor@123');
+    setError('');
+    setSuccess('Doctor credentials filled. Click Login to open the Doctor Dashboard.');
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
@@ -64,8 +72,10 @@ export default function LoginPage() {
       <section className="auth-wrapper">
         <div className="card">
           <div className="page-header">
-            <h1>Welcome back, {user?.name}</h1>
-            <p>You are currently signed in as {role}.</p>
+            <div>
+              <h1>Welcome back, {user?.name}</h1>
+              <p>You are currently signed in as {role}.</p>
+            </div>
           </div>
           <div className="form-grid">
             <button
@@ -73,7 +83,7 @@ export default function LoginPage() {
               className="btn btn-primary"
               onClick={() => navigate(dashboardPath)}
             >
-              Go to {role === 'doctor' ? 'Doctor Panel' : 'My Appointments'}
+              Open {role === 'doctor' ? 'Doctor Dashboard' : 'My Appointments Dashboard'}
             </button>
             <button type="button" className="btn btn-outline" onClick={logout}>
               Switch Account (Logout)
@@ -85,11 +95,52 @@ export default function LoginPage() {
   }
 
   return (
-    <section className="auth-wrapper">
+    <section className="auth-split">
+      <div className="auth-hero">
+        <h1>MediSlot Smart Clinic Portal</h1>
+        <p>
+          Unified consultation booking and clinic queue management for patients and doctors.
+        </p>
+
+        <div className="portal-highlights">
+          <div className="highlight-box">
+            <strong>Patient Dashboard (/book &amp; /my-appointments)</strong>
+            <span>
+              Browse doctors with live in-person &amp; 20%-off video pricing, book non-clashing
+              slots, filter visits, and cancel upcoming bookings.
+            </span>
+          </div>
+          <div className="highlight-box">
+            <strong>Doctor Dashboard (/doctor — Lazy Loaded)</strong>
+            <span>
+              Track clinic consultation queues, advance visits forward (booked → checked-in →
+              in-consultation → completed), and toggle doctor availability with cache invalidation.
+            </span>
+          </div>
+        </div>
+
+        <div className="demo-access-box">
+          <h3>Want to inspect the Doctor Perspective?</h3>
+          <div className="demo-creds">
+            Seeded Doctor Account: <strong>doctor@medislot.com</strong> /{' '}
+            <strong>Doctor@123</strong>
+          </div>
+          <button
+            type="button"
+            className="btn btn-banner btn-sm"
+            onClick={fillDoctorDemo}
+          >
+            Fill Doctor Login Credentials
+          </button>
+        </div>
+      </div>
+
       <div className="card">
         <div className="page-header">
-          <h1>MediSlot Clinic Portal</h1>
-          <p>Sign in to manage clinic consultations or register as a new patient.</p>
+          <div>
+            <h1>Account Access</h1>
+            <p>Sign in as a Patient or Doctor, or register a new patient account.</p>
+          </div>
         </div>
 
         <div className="auth-tabs" role="tablist">
