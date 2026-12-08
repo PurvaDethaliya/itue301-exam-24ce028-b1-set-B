@@ -1,0 +1,246 @@
+const crypto = require('crypto');
+const mongoose = require('mongoose');
+const Appointment = require('../models/Appointment');
+const Doctor = require('../models/Doctor');
+const appointmentEvents = require('../events/appointmentEvents');
+const { NEXT_APPOINTMENT_STATUS } = require('../utils/constants');
+
+/**
+ * Generates a unique MediSlot appointment number (e.g. MS1733660000123482).
+ */
+function generateAppointmentNo() {
+  const randomDigits = crypto.randomInt(100, 1000);
+  return `MS${Date.now()}${randomDigits}`;
+}
+
+/**
+ * POST /api/v1/appointments
+ * Patient-only endpoint to book an appointment.
+ */
+async function bookAppointment(req, res, next) {
+  try {
+    const { doctorId, timeSlot } = req.body;
+    const normalizedDate = req.normalizedDate;
+    const visitType = req.validatedVisitType;
+
+    const doctor = await Doctor.findById(doctorId);
+    if (!doctor) {
+      return res.status(400).json({
+        success: false,
+        message: 'Doctor does not exist'
+      });
+    }
+
+    if (!doctor.isAvailable) {
+      return res.status(400).json({
+        success: false,
+        message: 'Selected doctor is currently unavailable'
+      });
+    }
+
+    // Explicit clash check; concurrent races are also guarded atomically by the
+    // partial unique index on { doctorId, date, timeSlot } for active statuses.
+    const existingClash = await Appointment.findOne({
+      doctorId,
+      date: normalizedDate,
+      timeSlot,
+      status: { $ne: 'cancelled' }
+    });
+
+    if (existingClash) {
+      return res.status(409).json({
+        success: false,
+        message: 'This time slot is already booked for the selected doctor and date.'
+      });
+    }
+
+    // Always compute payable fee on the server, ignoring any client-supplied fee
+    const fee =
+      visitType === 'video'
+        ? Math.round(doctor.consultationFee * 0.8)
+        : doctor.consultationFee;
+
+    const appointment = await Appointment.create({
+      appointmentNo: generateAppointmentNo(),
+      patientId: req.user.id,
+      doctorId: doctor._id,
+      date: normalizedDate,
+      timeSlot,
+      visitType,
+      fee,
+      status: 'booked'
+    });
+
+    await appointment.populate('doctorId', 'name specialization');
+
+    // Fire-and-forget event emission so HTTP 201 returns immediately
+    appointmentEvents.emit('appointment-booked', {
+      appointmentNo: appointment.appointmentNo,
+      doctorName: doctor.name,
+      date: normalizedDate.toISOString().slice(0, 10),
+      timeSlot: appointment.timeSlot
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: 'Appointment booked successfully',
+      appointmentNo: appointment.appointmentNo,
+      appointment
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+/**
+ * GET /api/v1/appointments/my
+ * Patient-only endpoint returning only the logged-in patient's appointments, newest date first.
+ */
+async function getMyAppointments(req, res, next) {
+  try {
+    const appointments = await Appointment.find({ patientId: req.user.id })
+      .sort({ date: -1, createdAt: -1 })
+      .populate('doctorId', 'name specialization');
+
+    return res.status(200).json({
+      success: true,
+      count: appointments.length,
+      appointments
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+/**
+ * GET /api/v1/appointments
+ * Doctor-only endpoint returning clinic appointments for status management in DoctorPanel.
+ */
+async function getClinicAppointments(req, res, next) {
+  try {
+    const appointments = await Appointment.find({})
+      .sort({ date: -1, timeSlot: 1, createdAt: -1 })
+      .populate('doctorId', 'name specialization')
+      .populate('patientId', 'name email');
+
+    return res.status(200).json({
+      success: true,
+      count: appointments.length,
+      appointments
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+/**
+ * PATCH /api/v1/appointments/:id/cancel
+ * Appointment owner only. Cancels only when current status is 'booked'.
+ */
+async function cancelAppointment(req, res, next) {
+  try {
+    const { id } = req.params;
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid appointment ID'
+      });
+    }
+
+    const appointment = await Appointment.findById(id);
+    if (!appointment) {
+      return res.status(404).json({
+        success: false,
+        message: 'Appointment not found'
+      });
+    }
+
+    if (appointment.patientId.toString() !== req.user.id) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: you are not authorized to cancel this appointment'
+      });
+    }
+
+    if (appointment.status !== 'booked') {
+      return res.status(400).json({
+        success: false,
+        message: 'Only booked appointments can be cancelled'
+      });
+    }
+
+    appointment.status = 'cancelled';
+    await appointment.save();
+    await appointment.populate('doctorId', 'name specialization');
+
+    return res.status(200).json({
+      success: true,
+      message: 'Appointment cancelled successfully',
+      appointment
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+/**
+ * PATCH /api/v1/appointments/:id/status
+ * Doctor-only endpoint enforcing forward-only transitions:
+ * booked -> checked-in -> in-consultation -> completed
+ */
+async function updateAppointmentStatus(req, res, next) {
+  try {
+    const { id } = req.params;
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid appointment ID'
+      });
+    }
+
+    const appointment = await Appointment.findById(id);
+    if (!appointment) {
+      return res.status(404).json({
+        success: false,
+        message: 'Appointment not found'
+      });
+    }
+
+    const expectedNextStatus = NEXT_APPOINTMENT_STATUS[appointment.status];
+    if (!expectedNextStatus) {
+      return res.status(400).json({
+        success: false,
+        message: `Cannot advance status from '${appointment.status}'`
+      });
+    }
+
+    const requestedStatus = req.body && req.body.status;
+    if (requestedStatus !== undefined && requestedStatus !== expectedNextStatus) {
+      return res.status(400).json({
+        success: false,
+        message: `Invalid status transition from '${appointment.status}' to '${requestedStatus}'. Expected '${expectedNextStatus}'.`
+      });
+    }
+
+    appointment.status = expectedNextStatus;
+    await appointment.save();
+    await appointment.populate('doctorId', 'name specialization');
+    await appointment.populate('patientId', 'name email');
+
+    return res.status(200).json({
+      success: true,
+      message: `Appointment moved to '${expectedNextStatus}'`,
+      appointment
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+module.exports = {
+  bookAppointment,
+  getMyAppointments,
+  getClinicAppointments,
+  cancelAppointment,
+  updateAppointmentStatus
+};
