@@ -11,38 +11,80 @@ export default function NavBar() {
     navigate('/');
   };
 
-  const isActive = (path) => (location.pathname === path ? 'nav-link active' : 'nav-link');
+  const isDoctor = role === 'doctor';
+  const currentTab = new URLSearchParams(location.search).get('tab');
+
+  const isPathActive = (path) =>
+    location.pathname === path ? 'nav-link active' : 'nav-link';
+
+  const isDoctorTabActive = (tab) => {
+    if (location.pathname !== '/doctor') return 'nav-link';
+    if (!tab && (!currentTab || currentTab === 'dashboard')) return 'nav-link active';
+    return currentTab === tab ? 'nav-link active' : 'nav-link';
+  };
 
   return (
     <header className="navbar">
       <div className="navbar-inner">
-        <Link to={token ? (role === 'doctor' ? '/doctor' : '/my-appointments') : '/'} className="brand">
+        <Link
+          to={token ? (isDoctor ? '/doctor' : '/my-appointments') : '/'}
+          className="brand"
+        >
           <span className="brand-mark">+</span>
-          <span>MediSlot</span>
+          <span>
+            MediSlot
+            <span className="brand-sub">Clinic Management</span>
+          </span>
         </Link>
 
         <nav className="nav-links" aria-label="Main navigation">
           {!token && (
-            <Link to="/" className={isActive('/')}>
-              Login
+            <Link to="/" className={isPathActive('/')}>
+              Sign In
             </Link>
           )}
 
-          {token && role !== 'doctor' && (
+          {token && !isDoctor && (
             <>
-              <Link to="/book" className={isActive('/book')}>
+              <Link to="/my-appointments" className={isPathActive('/my-appointments')}>
+                Dashboard
+              </Link>
+              <Link to="/doctors" className={isPathActive('/doctors')}>
+                Find Doctors
+              </Link>
+              <Link to="/book" className={isPathActive('/book')}>
                 Book Appointment
               </Link>
-              <Link to="/my-appointments" className={isActive('/my-appointments')}>
+              <Link to="/my-appointments" className={isPathActive('/my-appointments')}>
                 My Appointments
               </Link>
             </>
           )}
 
-          {token && role === 'doctor' && (
-            <Link to="/doctor" className={isActive('/doctor')}>
-              Doctor Panel
-            </Link>
+          {token && isDoctor && (
+            <>
+              <Link to="/doctor" className={isDoctorTabActive(null)}>
+                Dashboard
+              </Link>
+              <Link
+                to="/doctor?tab=appointments"
+                className={isDoctorTabActive('appointments')}
+              >
+                My Appointments
+              </Link>
+              <Link
+                to="/doctor?tab=availability"
+                className={isDoctorTabActive('availability')}
+              >
+                Availability
+              </Link>
+              <Link
+                to="/doctor?tab=profile"
+                className={isDoctorTabActive('profile')}
+              >
+                Profile
+              </Link>
+            </>
           )}
         </nav>
 

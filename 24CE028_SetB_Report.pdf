@@ -74,8 +74,8 @@ BT /F2 12 Tf 48 724 Td (6. Measured Performance Results) Tj ET
 BT /F1 10 Tf 48 708 Td (A. Lazy-Loading Bundle Sizes \(Vite npm run build\):) Tj ET
 BT /F1 10 Tf 48 692 Td (- Baseline \(eager DoctorPanel, initial UI\): index-Dymz_T5J.js = 183.99 kB \(gzip: 58.61) Tj ET
 BT /F1 10 Tf 48 678 Td (kB\)) Tj ET
-BT /F1 10 Tf 48 662 Td (- Lazy \(React.lazy + Suspense, final dashboard UI\): index-DSaoP4An.js = 186.32 kB \(gzip:) Tj ET
-BT /F1 10 Tf 48 648 Td (59.58 kB\) + DoctorPanel-D9iJosuY.js = 7.42 kB \(gzip: 2.38 kB\)) Tj ET
+BT /F1 10 Tf 48 662 Td (- Lazy \(React.lazy + Suspense, final dashboard UI\): index-q9EJX5GC.js = 194.97 kB \(gzip:) Tj ET
+BT /F1 10 Tf 48 648 Td (61.53 kB\) + DoctorPanel-D7vyZDPt.js = 9.87 kB \(gzip: 2.94 kB\)) Tj ET
 BT /F1 10 Tf 48 632 Td (B. Cache MISS vs HIT Response Times \(GET /api/v1/doctors\):) Tj ET
 BT /F1 10 Tf 48 616 Td (  - MISS: Run 1 = 12.60 ms | Run 2 = 7.09 ms | Run 3 = 5.97 ms | Average = 8.55 ms) Tj ET
 BT /F1 10 Tf 48 600 Td (  - HIT : Run 1 = 5.31 ms  | Run 2 = 3.02 ms | Run 3 = 2.66 ms | Average = 3.66 ms) Tj ET

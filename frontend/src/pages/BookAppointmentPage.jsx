@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../services/api';
 
@@ -32,13 +32,17 @@ function formatInputDateDDMMYYYY(dateStr) {
 export default function BookAppointmentPage() {
   const { token, logout } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const preselectedDoctorId = searchParams.get('doctorId') || '';
 
   const [doctors, setDoctors] = useState([]);
   const [loadingDoctors, setLoadingDoctors] = useState(true);
-  const [doctorId, setDoctorId] = useState('');
+  const [doctorId, setDoctorId] = useState(preselectedDoctorId);
   const [date, setDate] = useState(getTodayInputValue());
   const [timeSlot, setTimeSlot] = useState('09:00');
   const [visitType, setVisitType] = useState('in-person');
+  const [bookedSlots, setBookedSlots] = useState([]);
+  const [loadingSlots, setLoadingSlots] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -53,10 +57,17 @@ export default function BookAppointmentPage() {
         const { ok, data } = await apiRequest('/doctors');
         if (!ignore && ok && Array.isArray(data?.doctors)) {
           setDoctors(data.doctors);
-          const firstAvailable =
-            data.doctors.find((d) => d.isAvailable) || data.doctors[0];
-          if (firstAvailable) {
-            setDoctorId(firstAvailable._id);
+          const matchedPreselect = data.doctors.find(
+            (d) => d._id === preselectedDoctorId
+          );
+          if (matchedPreselect) {
+            setDoctorId(matchedPreselect._id);
+          } else {
+            const firstAvailable =
+              data.doctors.find((d) => d.isAvailable) || data.doctors[0];
+            if (firstAvailable) {
+              setDoctorId(firstAvailable._id);
+            }
           }
         } else if (!ignore) {
           setError('Unable to load doctors list. Please try again.');
@@ -76,7 +87,55 @@ export default function BookAppointmentPage() {
     return () => {
       ignore = true;
     };
-  }, []);
+  }, [preselectedDoctorId]);
+
+  useEffect(() => {
+    let ignore = false;
+
+    async function fetchBookedSlots() {
+      if (!doctorId || !date || !token) {
+        setBookedSlots([]);
+        return;
+      }
+      setLoadingSlots(true);
+      try {
+        const { ok, status, data } = await apiRequest(
+          `/appointments/booked-slots?doctorId=${encodeURIComponent(
+            doctorId
+          )}&date=${encodeURIComponent(date)}`,
+          { token }
+        );
+        if (status === 401) {
+          logout();
+          navigate('/');
+          return;
+        }
+        if (!ignore && ok && Array.isArray(data?.bookedSlots)) {
+          setBookedSlots(data.bookedSlots);
+          setTimeSlot((prev) => {
+            if (!data.bookedSlots.includes(prev)) return prev;
+            const firstOpen = ALLOWED_TIME_SLOTS.find(
+              (s) => !data.bookedSlots.includes(s)
+            );
+            return firstOpen || prev;
+          });
+        }
+      } catch {
+        if (!ignore) {
+          setBookedSlots([]);
+        }
+      } finally {
+        if (!ignore) {
+          setLoadingSlots(false);
+        }
+      }
+    }
+
+    fetchBookedSlots();
+    return () => {
+      ignore = true;
+    };
+  }, [doctorId, date, token, logout, navigate]);
 
   // Derive payable fee directly during render from selected doctor and visit type
   const selectedDoctor = doctors.find((doc) => doc._id === doctorId);
@@ -86,12 +145,30 @@ export default function BookAppointmentPage() {
       : selectedDoctor.consultationFee
     : 0;
 
+  const isDoctorUnavailable = Boolean(selectedDoctor && !selectedDoctor.isAvailable);
+  const isSelectedSlotBooked = bookedSlots.includes(timeSlot);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     setBookedInfo(null);
-    setSubmitting(true);
 
+    if (!doctorId || !date || !timeSlot) {
+      setError('Please select a doctor, date, and time slot.');
+      return;
+    }
+
+    if (isDoctorUnavailable) {
+      setError('The selected doctor is currently unavailable. Please choose another doctor.');
+      return;
+    }
+
+    if (isSelectedSlotBooked) {
+      setError('This time slot is already booked. Please choose another available slot.');
+      return;
+    }
+
+    setSubmitting(true);
     try {
       const { ok, status, data } = await apiRequest('/appointments', {
         method: 'POST',
@@ -111,10 +188,11 @@ export default function BookAppointmentPage() {
       }
 
       if (!ok) {
-        setError(data?.message || 'Failed to book appointment');
+        setError(data?.message || 'Failed to book appointment.');
         return;
       }
 
+      setBookedSlots((prev) => [...prev, timeSlot]);
       setBookedInfo({
         appointmentNo: data.appointmentNo || data.appointment?.appointmentNo,
         doctorName:
@@ -133,14 +211,17 @@ export default function BookAppointmentPage() {
 
   return (
     <section>
-      <div className="dashboard-banner">
+      <div className="page-header-card">
         <div>
-          <h1>Book Clinic Consultation</h1>
-          <p>Select a specialist, choose a slot, and preview live payable fees.</p>
+          <h1>Book Appointment</h1>
+          <p>Select a specialist, choose an available time slot, and confirm your booking.</p>
         </div>
-        <div className="banner-actions">
-          <Link to="/my-appointments" className="btn btn-banner btn-sm">
-            View My Appointments
+        <div className="header-actions">
+          <Link to="/doctors" className="btn btn-outline btn-sm">
+            Browse Doctors
+          </Link>
+          <Link to="/my-appointments" className="btn btn-primary btn-sm">
+            My Appointments
           </Link>
         </div>
       </div>
@@ -151,21 +232,24 @@ export default function BookAppointmentPage() {
           <strong>Appointment Confirmed!</strong> Reference Number:{' '}
           <strong>{bookedInfo.appointmentNo}</strong> — {bookedInfo.doctorName} on{' '}
           {formatInputDateDDMMYYYY(bookedInfo.date)} at {bookedInfo.timeSlot} (
-          {bookedInfo.visitType}, ₹{bookedInfo.fee}).
+          {bookedInfo.visitType}, ₹{bookedInfo.fee}).{' '}
+          <Link to="/my-appointments" style={{ fontWeight: 700, color: 'inherit' }}>
+            View in My Appointments
+          </Link>
         </div>
       )}
 
       {loadingDoctors ? (
         <div className="state-box">
           <div className="spinner" />
-          <p>Loading available doctors...</p>
+          <p>Loading clinic doctors...</p>
         </div>
       ) : (
         <div className="booking-layout">
           <div className="card">
             <h2 className="card-title">Consultation Details</h2>
             <p className="helper-note" style={{ marginBottom: '1rem' }}>
-              All time slots follow the clinic morning schedule (09:00 – 12:30).
+              Morning clinic slots run from 09:00 to 12:30. Already booked slots are disabled.
             </p>
 
             <form id="booking-form" className="form-grid" onSubmit={handleSubmit}>
@@ -188,6 +272,11 @@ export default function BookAppointmentPage() {
                     </option>
                   ))}
                 </select>
+                {isDoctorUnavailable && (
+                  <span className="helper-note" style={{ color: 'var(--danger)' }}>
+                    This doctor is currently unavailable for new appointments.
+                  </span>
+                )}
               </div>
 
               <div className="form-group">
@@ -204,18 +293,27 @@ export default function BookAppointmentPage() {
               </div>
 
               <div className="form-group">
-                <label htmlFor="timeSlot">Time Slot</label>
-                <div className="slots-grid" role="group" aria-label="Time slots">
-                  {ALLOWED_TIME_SLOTS.map((slot) => (
-                    <button
-                      key={slot}
-                      type="button"
-                      className={`slot-pill ${timeSlot === slot ? 'selected' : ''}`}
-                      onClick={() => setTimeSlot(slot)}
-                    >
-                      {slot}
-                    </button>
-                  ))}
+                <label htmlFor="timeSlot">
+                  Time Slot {loadingSlots ? '(Checking availability...)' : ''}
+                </label>
+                <div className="slots-grid" role="group" aria-label="Available time slots">
+                  {ALLOWED_TIME_SLOTS.map((slot) => {
+                    const isBooked = bookedSlots.includes(slot);
+                    return (
+                      <button
+                        key={slot}
+                        type="button"
+                        disabled={isBooked || isDoctorUnavailable}
+                        className={`slot-pill ${
+                          timeSlot === slot && !isBooked ? 'selected' : ''
+                        }`}
+                        onClick={() => setTimeSlot(slot)}
+                        title={isBooked ? 'Slot already booked' : `Select ${slot}`}
+                      >
+                        {slot} {isBooked ? '(Booked)' : ''}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -253,9 +351,9 @@ export default function BookAppointmentPage() {
           </div>
 
           <aside className="card summary-card">
-            <h2 className="card-title">Live Booking Summary</h2>
+            <h2 className="card-title">Appointment Summary</h2>
             <p className="helper-note">
-              Fee updates dynamically as you change doctor or consultation mode.
+              Fee updates automatically from the selected doctor and visit type.
             </p>
 
             <div className="summary-rows">
@@ -268,12 +366,12 @@ export default function BookAppointmentPage() {
                 <span>{selectedDoctor ? selectedDoctor.specialization : '-'}</span>
               </div>
               <div className="summary-row">
-                <span>Availability</span>
+                <span>Status</span>
                 <span>
                   {selectedDoctor
                     ? selectedDoctor.isAvailable
                       ? 'Available'
-                      : 'Currently Unavailable'
+                      : 'Unavailable'
                     : '-'}
                 </span>
               </div>
@@ -297,7 +395,7 @@ export default function BookAppointmentPage() {
                 <div className="helper-note">
                   {visitType === 'video'
                     ? '20% video discount applied'
-                    : 'Standard clinic fee'}
+                    : 'Standard clinic consultation'}
                 </div>
               </div>
               <span className="fee-summary-amount">₹{payableFee}</span>
@@ -308,9 +406,11 @@ export default function BookAppointmentPage() {
               form="booking-form"
               className="btn btn-primary"
               style={{ width: '100%' }}
-              disabled={submitting || !doctorId}
+              disabled={
+                submitting || !doctorId || isDoctorUnavailable || isSelectedSlotBooked
+              }
             >
-              {submitting ? 'Booking Appointment...' : 'Confirm Appointment'}
+              {submitting ? 'Confirming Booking...' : 'Confirm Appointment'}
             </button>
           </aside>
         </div>

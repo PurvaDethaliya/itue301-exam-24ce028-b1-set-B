@@ -3,6 +3,7 @@ const {
   bookAppointment,
   getMyAppointments,
   getClinicAppointments,
+  getBookedSlots,
   cancelAppointment,
   updateAppointmentStatus
 } = require('../controllers/appointmentController');
@@ -14,6 +15,7 @@ const router = express.Router();
 
 router.post('/', authGuard, authorize('patient'), validateAppointment, bookAppointment);
 router.get('/my', authGuard, authorize('patient'), getMyAppointments);
+router.get('/booked-slots', authGuard, getBookedSlots);
 router.get('/', authGuard, authorize('doctor'), getClinicAppointments);
 router.patch('/:id/cancel', authGuard, cancelAppointment);
 router.patch('/:id/status', authGuard, authorize('doctor'), updateAppointmentStatus);

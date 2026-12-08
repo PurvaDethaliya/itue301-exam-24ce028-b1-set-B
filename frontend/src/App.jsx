@@ -1,8 +1,9 @@
 import { lazy, Suspense } from 'react';
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import NavBar from './components/NavBar';
 import ProtectedRoute from './components/ProtectedRoute';
 import LoginPage from './pages/LoginPage';
+import DoctorsPage from './pages/DoctorsPage';
 import BookAppointmentPage from './pages/BookAppointmentPage';
 import MyAppointmentsPage from './pages/MyAppointmentsPage';
 
@@ -16,9 +17,17 @@ export default function App() {
         <Routes>
           <Route path="/" element={<LoginPage />} />
           <Route
+            path="/doctors"
+            element={
+              <ProtectedRoute requiredRole="patient">
+                <DoctorsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/book"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute requiredRole="patient">
                 <BookAppointmentPage />
               </ProtectedRoute>
             }
@@ -26,7 +35,7 @@ export default function App() {
           <Route
             path="/my-appointments"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute requiredRole="patient">
                 <MyAppointmentsPage />
               </ProtectedRoute>
             }
@@ -48,6 +57,7 @@ export default function App() {
               </ProtectedRoute>
             }
           />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
     </div>

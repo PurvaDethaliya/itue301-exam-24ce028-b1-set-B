@@ -12,35 +12,47 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-
-  const [selectedDoctorEmail, setSelectedDoctorEmail] = useState('doctor@medislot.com');
-
-  const fillDoctorDemo = (chosenEmail = selectedDoctorEmail) => {
-    setMode('login');
-    setEmail(chosenEmail);
-    setPassword('Doctor@123');
-    setError('');
-    setSuccess(`Filled credentials for ${chosenEmail}. Click Login to open the Doctor Dashboard.`);
-  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     setSuccess('');
-    setSubmitting(true);
 
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !password) {
+      setError('Please enter your email address and password.');
+      return;
+    }
+
+    if (mode === 'register') {
+      if (!name.trim()) {
+        setError('Please enter your full name.');
+        return;
+      }
+      if (!/^\d{10}$/.test(phone.trim())) {
+        setError('Please enter a valid 10-digit mobile number.');
+        return;
+      }
+      if (password.length < 6) {
+        setError('Password must be at least 6 characters long.');
+        return;
+      }
+    }
+
+    setSubmitting(true);
     try {
       if (mode === 'login') {
         const { ok, data } = await apiRequest('/auth/login', {
           method: 'POST',
-          body: { email, password }
+          body: { email: trimmedEmail, password }
         });
 
         if (!ok || !data?.token) {
-          setError(data?.message || 'Invalid email or password');
+          setError(data?.message || 'Invalid email or password.');
           return;
         }
 
@@ -49,46 +61,51 @@ export default function LoginPage() {
       } else {
         const { ok, data } = await apiRequest('/auth/register', {
           method: 'POST',
-          body: { name, email, phone, password }
+          body: {
+            name: name.trim(),
+            email: trimmedEmail,
+            phone: phone.trim(),
+            password
+          }
         });
 
         if (!ok) {
-          setError(data?.message || 'Unable to register patient account');
+          setError(data?.message || 'Unable to register patient account.');
           return;
         }
 
-        setSuccess('Registration successful. Please sign in with your credentials.');
+        setSuccess('Patient account created successfully. Please sign in below.');
         setMode('login');
         setPassword('');
       }
     } catch {
-      setError('Network error while contacting server. Please try again.');
+      setError('Unable to reach the server. Please try again.');
     } finally {
       setSubmitting(false);
     }
   };
 
   if (token) {
-    const dashboardPath = role === 'doctor' ? '/doctor' : '/my-appointments';
+    const targetPath = role === 'doctor' ? '/doctor' : '/my-appointments';
     return (
-      <section className="auth-wrapper">
+      <section style={{ maxWidth: '480px', margin: '2rem auto' }}>
         <div className="card">
-          <div className="page-header">
-            <div>
-              <h1>Welcome back, {user?.name}</h1>
-              <p>You are currently signed in as {role}.</p>
-            </div>
-          </div>
+          <h1 className="card-title" style={{ fontSize: '1.3rem' }}>
+            Signed in as {user?.name}
+          </h1>
+          <p className="helper-note" style={{ marginBottom: '1.1rem' }}>
+            Role: <strong style={{ textTransform: 'capitalize' }}>{role}</strong>
+          </p>
           <div className="form-grid">
             <button
               type="button"
               className="btn btn-primary"
-              onClick={() => navigate(dashboardPath)}
+              onClick={() => navigate(targetPath)}
             >
-              Open {role === 'doctor' ? 'Doctor Dashboard' : 'My Appointments Dashboard'}
+              Go to {role === 'doctor' ? 'Doctor Dashboard' : 'Patient Dashboard'}
             </button>
             <button type="button" className="btn btn-outline" onClick={logout}>
-              Switch Account (Logout)
+              Logout
             </button>
           </div>
         </div>
@@ -97,66 +114,60 @@ export default function LoginPage() {
   }
 
   return (
-    <section className="auth-split">
-      <div className="auth-hero">
-        <h1>MediSlot Smart Clinic Portal</h1>
-        <p>
-          Unified consultation booking and clinic queue management for patients and doctors.
+    <section className="home-grid">
+      <div className="home-overview">
+        <span className="eyebrow-pill">MediSlot Healthcare Platform</span>
+        <h1>Smart Clinic Appointment &amp; Consultation Management</h1>
+        <p className="home-lead">
+          Schedule in-person or video consultations in seconds, track live queue
+          progress, and manage clinic availability from one unified portal.
         </p>
 
-        <div className="portal-highlights">
-          <div className="highlight-box">
-            <strong>Patient Dashboard (/book &amp; /my-appointments)</strong>
-            <span>
-              Browse doctors with live in-person &amp; 20%-off video pricing, book non-clashing
-              slots, filter visits, and cancel upcoming bookings.
+        <div className="feature-list">
+          <div className="feature-item">
+            <span className="feature-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <rect x="3" y="4" width="18" height="18" rx="2" />
+                <line x1="16" y1="2" x2="16" y2="6" />
+                <line x1="8" y1="2" x2="8" y2="6" />
+                <line x1="3" y1="10" x2="21" y2="10" />
+              </svg>
             </span>
+            <div>
+              <h2>Patient Access &amp; Booking</h2>
+              <p>
+                Browse clinic specialists, compare in-person and 20%-off video fees,
+                book non-conflicting slots, and manage upcoming visits.
+              </p>
+            </div>
           </div>
-          <div className="highlight-box">
-            <strong>Doctor Dashboard (/doctor — Lazy Loaded)</strong>
-            <span>
-              Track clinic consultation queues, advance visits forward (booked → checked-in →
-              in-consultation → completed), and toggle doctor availability with cache invalidation.
-            </span>
-          </div>
-        </div>
 
-        <div className="demo-access-box">
-          <h3>Want to inspect the Doctor Perspective?</h3>
-          <div className="demo-creds">
-            Choose any clinic doctor account (Password: <strong>Doctor@123</strong>):
-          </div>
-          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
-            <select
-              aria-label="Select demo doctor account"
-              className="form-control"
-              style={{ flex: '1 1 200px', padding: '0.45rem 0.6rem', fontSize: '0.86rem' }}
-              value={selectedDoctorEmail}
-              onChange={(e) => setSelectedDoctorEmail(e.target.value)}
-            >
-              <option value="doctor@medislot.com">Dr. Ananya Sharma (doctor@medislot.com)</option>
-              <option value="rohan@medislot.com">Dr. Rohan Mehta (rohan@medislot.com)</option>
-              <option value="kavita@medislot.com">Dr. Kavita Nair (kavita@medislot.com)</option>
-              <option value="vikram@medislot.com">Dr. Vikram Joshi (vikram@medislot.com)</option>
-            </select>
-            <button
-              type="button"
-              className="btn btn-banner btn-sm"
-              onClick={() => fillDoctorDemo(selectedDoctorEmail)}
-            >
-              Fill Doctor Credentials
-            </button>
+          <div className="feature-item">
+            <span className="feature-icon teal" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
+              </svg>
+            </span>
+            <div>
+              <h2>Doctor Consultation Portal</h2>
+              <p>
+                Authenticated clinic doctors review their assigned schedule, update
+                patient visit stages, and manage real-time availability.
+              </p>
+            </div>
           </div>
         </div>
       </div>
 
-      <div className="card">
-        <div className="page-header">
-          <div>
-            <h1>Account Access</h1>
-            <p>Sign in as a Patient or Doctor, or register a new patient account.</p>
-          </div>
-        </div>
+      <div className="auth-card">
+        <h2 className="card-title" style={{ fontSize: '1.25rem' }}>
+          {mode === 'login' ? 'Sign in to MediSlot' : 'Patient Registration'}
+        </h2>
+        <p className="helper-note">
+          {mode === 'login'
+            ? 'Patients and clinic doctors sign in here using their account credentials.'
+            : 'Create a patient account to book and manage clinic consultations.'}
+        </p>
 
         <div className="auth-tabs" role="tablist">
           <button
@@ -186,7 +197,7 @@ export default function LoginPage() {
         {error && <div className="alert alert-error">{error}</div>}
         {success && <div className="alert alert-success">{success}</div>}
 
-        <form className="form-grid" onSubmit={handleSubmit}>
+        <form className="form-grid" onSubmit={handleSubmit} noValidate>
           {mode === 'register' && (
             <>
               <div className="form-group">
@@ -203,7 +214,7 @@ export default function LoginPage() {
               </div>
 
               <div className="form-group">
-                <label htmlFor="phone">Phone Number (10 digits)</label>
+                <label htmlFor="phone">Mobile Number (10 digits)</label>
                 <input
                   id="phone"
                   type="tel"
@@ -212,7 +223,6 @@ export default function LoginPage() {
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="9876543210"
                   pattern="\d{10}"
-                  title="Enter a 10-digit phone number"
                   required
                 />
               </div>
@@ -227,33 +237,52 @@ export default function LoginPage() {
               className="form-control"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="name@example.com"
+              placeholder="you@example.com"
+              autoComplete="email"
               required
             />
           </div>
 
           <div className="form-group">
             <label htmlFor="password">Password</label>
-            <input
-              id="password"
-              type="password"
-              className="form-control"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Minimum 6 characters"
-              minLength={6}
-              required
-            />
+            <div className="password-wrapper">
+              <input
+                id="password"
+                type={showPassword ? 'text' : 'password'}
+                className="form-control"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter password"
+                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                minLength={6}
+                required
+              />
+              <button
+                type="button"
+                className="password-toggle"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                {showPassword ? 'Hide' : 'Show'}
+              </button>
+            </div>
           </div>
 
           <button type="submit" className="btn btn-primary" disabled={submitting}>
             {submitting
-              ? 'Please wait...'
+              ? mode === 'login'
+                ? 'Signing in...'
+                : 'Creating account...'
               : mode === 'login'
-              ? 'Login'
-              : 'Create Patient Account'}
+              ? 'Sign In'
+              : 'Register as Patient'}
           </button>
         </form>
+
+        <p className="auth-note">
+          New patients can register directly above. Doctor accounts are provisioned by the
+          clinic administrator and sign in through the standard login form.
+        </p>
       </div>
     </section>
   );

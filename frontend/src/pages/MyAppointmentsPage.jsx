@@ -15,6 +15,16 @@ const STATUS_OPTIONS = [
 
 const VISIT_TYPE_OPTIONS = ['All', 'in-person', 'video'];
 
+function formatDateDDMMYYYY(rawDate) {
+  if (!rawDate) return '-';
+  const parsed = new Date(rawDate);
+  if (Number.isNaN(parsed.getTime())) return String(rawDate);
+  const d = String(parsed.getUTCDate()).padStart(2, '0');
+  const m = String(parsed.getUTCMonth() + 1).padStart(2, '0');
+  const y = parsed.getUTCFullYear();
+  return `${d}/${m}/${y}`;
+}
+
 export default function MyAppointmentsPage() {
   const { user, token, logout } = useAuth();
   const navigate = useNavigate();
@@ -26,6 +36,8 @@ export default function MyAppointmentsPage() {
   const [statusFilter, setStatusFilter] = useState('All');
   const [visitTypeFilter, setVisitTypeFilter] = useState('All');
   const [actionMessage, setActionMessage] = useState('');
+  const [confirmCancelNo, setConfirmCancelNo] = useState(null);
+  const [cancelling, setCancelling] = useState(false);
 
   useEffect(() => {
     let ignore = false;
@@ -72,11 +84,21 @@ export default function MyAppointmentsPage() {
     };
   }, [token, logout, navigate]);
 
-  const handleCancel = async (appointmentNo) => {
+  const requestCancelConfirmation = (appointmentNo) => {
     setActionMessage('');
-    const target = appointments.find((item) => item.appointmentNo === appointmentNo);
-    if (!target) return;
+    setConfirmCancelNo(appointmentNo);
+  };
 
+  const confirmCancelAppointment = async () => {
+    if (!confirmCancelNo) return;
+    const target = appointments.find((item) => item.appointmentNo === confirmCancelNo);
+    if (!target) {
+      setConfirmCancelNo(null);
+      return;
+    }
+
+    setCancelling(true);
+    setError('');
     try {
       const { ok, status, data } = await apiRequest(
         `/appointments/${target._id}/cancel`,
@@ -97,15 +119,18 @@ export default function MyAppointmentsPage() {
         return;
       }
 
-      // Update the cancelled appointment directly in state without refetching
+      // Update cancelled appointment in state without refetching entire list
       setAppointments((prev) =>
         prev.map((item) =>
           item._id === data.appointment._id ? data.appointment : item
         )
       );
-      setActionMessage(`Appointment ${appointmentNo} has been cancelled.`);
+      setActionMessage(`Appointment ${confirmCancelNo} has been cancelled.`);
     } catch {
       setError('Network error while cancelling appointment.');
+    } finally {
+      setCancelling(false);
+      setConfirmCancelNo(null);
     }
   };
 
@@ -116,37 +141,40 @@ export default function MyAppointmentsPage() {
     return matchesStatus && matchesVisitType;
   });
 
-  // Compute summary KPI metrics directly from fetched appointments
-  const bookedCount = appointments.filter((a) => a.status === 'booked').length;
+  const bookedAppointments = appointments.filter((a) => a.status === 'booked');
   const activeCount = appointments.filter(
     (a) => a.status === 'checked-in' || a.status === 'in-consultation'
   ).length;
   const completedCount = appointments.filter((a) => a.status === 'completed').length;
+  const nextUpcoming = bookedAppointments[0] || null;
 
   return (
     <section>
-      <div className="dashboard-banner">
+      <div className="page-header-card">
         <div>
-          <h1>Patient Dashboard — {user?.name || 'My Appointments'}</h1>
-          <p>Monitor consultation status, filter visits, or book a new slot.</p>
+          <h1>Welcome, {user?.name || 'Patient'}</h1>
+          <p>Review your upcoming consultations, filter visits, and book appointments.</p>
         </div>
-        <div className="banner-actions">
-          <Link to="/book" className="btn btn-banner btn-sm">
-            + Book New Appointment
+        <div className="header-actions">
+          <Link to="/doctors" className="btn btn-outline btn-sm">
+            Find Doctors
+          </Link>
+          <Link to="/book" className="btn btn-primary btn-sm">
+            + Book Appointment
           </Link>
         </div>
       </div>
 
       <div className="stats-grid">
         <div className="stat-card">
-          <span className="stat-label">Total Bookings</span>
+          <span className="stat-label">Total Appointments</span>
           <span className="stat-value">{appointments.length}</span>
-          <span className="stat-sub">All recorded visits</span>
+          <span className="stat-sub">All recorded bookings</span>
         </div>
         <div className="stat-card teal">
-          <span className="stat-label">Upcoming</span>
-          <span className="stat-value">{bookedCount}</span>
-          <span className="stat-sub">Ready for check-in</span>
+          <span className="stat-label">Upcoming (Booked)</span>
+          <span className="stat-value">{bookedAppointments.length}</span>
+          <span className="stat-sub">Eligible to cancel</span>
         </div>
         <div className="stat-card amber">
           <span className="stat-label">In Progress</span>
@@ -156,9 +184,30 @@ export default function MyAppointmentsPage() {
         <div className="stat-card green">
           <span className="stat-label">Completed</span>
           <span className="stat-value">{completedCount}</span>
-          <span className="stat-sub">Finished consultations</span>
+          <span className="stat-sub">Finished visits</span>
         </div>
       </div>
+
+      {!loading && nextUpcoming && (
+        <div className="upcoming-spotlight">
+          <div>
+            <span className="stat-label" style={{ color: 'var(--teal-hover)' }}>
+              Next Upcoming Appointment
+            </span>
+            <strong>
+              {nextUpcoming.doctorId?.name || 'Doctor'} —{' '}
+              {formatDateDDMMYYYY(nextUpcoming.date)} at {nextUpcoming.timeSlot}
+            </strong>
+            <div className="helper-note">
+              Ref: {nextUpcoming.appointmentNo} • {nextUpcoming.visitType} • ₹
+              {nextUpcoming.fee}
+            </div>
+          </div>
+          <Link to="/book" className="btn btn-teal btn-sm">
+            Book Another Visit
+          </Link>
+        </div>
+      )}
 
       <div className="filters-bar">
         <div className="form-group filter-item">
@@ -229,9 +278,42 @@ export default function MyAppointmentsPage() {
               visitType={appt.visitType}
               status={appt.status}
               fee={appt.fee}
-              onCancel={handleCancel}
+              onCancel={requestCancelConfirmation}
             />
           ))}
+        </div>
+      )}
+
+      {confirmCancelNo && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="cancel-dialog-title">
+          <div className="modal-card">
+            <h2 id="cancel-dialog-title" className="card-title">
+              Cancel Appointment?
+            </h2>
+            <p className="helper-note" style={{ marginTop: '0.45rem' }}>
+              Are you sure you want to cancel appointment{' '}
+              <strong>{confirmCancelNo}</strong>? This action cannot be undone and the
+              time slot will become available to other patients.
+            </p>
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                onClick={() => setConfirmCancelNo(null)}
+                disabled={cancelling}
+              >
+                Keep Appointment
+              </button>
+              <button
+                type="button"
+                className="btn btn-danger-solid btn-sm"
+                onClick={confirmCancelAppointment}
+                disabled={cancelling}
+              >
+                {cancelling ? 'Cancelling...' : 'Confirm Cancellation'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </section>

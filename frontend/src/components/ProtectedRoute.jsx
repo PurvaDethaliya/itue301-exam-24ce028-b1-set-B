@@ -8,8 +8,12 @@ export default function ProtectedRoute({ children, requiredRole }) {
     return <Navigate to="/" replace />;
   }
 
-  if (requiredRole && role !== requiredRole) {
+  if (requiredRole === 'doctor' && role !== 'doctor') {
     return <Navigate to="/my-appointments" replace />;
+  }
+
+  if (requiredRole === 'patient' && role === 'doctor') {
+    return <Navigate to="/doctor" replace />;
   }
 
   return children;

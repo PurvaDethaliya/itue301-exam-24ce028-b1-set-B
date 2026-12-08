@@ -142,7 +142,7 @@ async function getClinicAppointments(req, res, next) {
     const appointments = await Appointment.find({ doctorId: authenticatedDoctorId })
       .sort({ date: -1, timeSlot: 1, createdAt: -1 })
       .populate('doctorId', 'name specialization')
-      .populate('patientId', 'name email');
+      .populate('patientId', 'name email phone');
 
     return res.status(200).json({
       success: true,
@@ -261,7 +261,7 @@ async function updateAppointmentStatus(req, res, next) {
     appointment.status = expectedNextStatus;
     await appointment.save();
     await appointment.populate('doctorId', 'name specialization');
-    await appointment.populate('patientId', 'name email');
+    await appointment.populate('patientId', 'name email phone');
 
     return res.status(200).json({
       success: true,
@@ -273,10 +273,55 @@ async function updateAppointmentStatus(req, res, next) {
   }
 }
 
+/**
+ * GET /api/v1/appointments/booked-slots?doctorId=...&date=YYYY-MM-DD
+ * Authenticated helper returning already-booked time slots (without patient PII)
+ * so the booking form can disable unavailable slots client-side.
+ */
+async function getBookedSlots(req, res, next) {
+  try {
+    const { doctorId, date } = req.query || {};
+    if (!doctorId || !mongoose.isValidObjectId(doctorId) || !date) {
+      return res.status(400).json({
+        success: false,
+        message: 'Valid doctorId and date query parameters are required'
+      });
+    }
+
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(date).trim());
+    if (!match) {
+      return res.status(400).json({
+        success: false,
+        message: 'Date must be in YYYY-MM-DD format'
+      });
+    }
+
+    const normalizedDate = new Date(
+      Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+    );
+
+    const activeBookings = await Appointment.find({
+      doctorId,
+      date: normalizedDate,
+      status: { $ne: 'cancelled' }
+    })
+      .select('timeSlot -_id')
+      .lean();
+
+    return res.status(200).json({
+      success: true,
+      bookedSlots: activeBookings.map((b) => b.timeSlot)
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
 module.exports = {
   bookAppointment,
   getMyAppointments,
   getClinicAppointments,
+  getBookedSlots,
   cancelAppointment,
   updateAppointmentStatus
 };
