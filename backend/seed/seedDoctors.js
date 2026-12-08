@@ -38,6 +38,8 @@ async function seedDatabase() {
   let insertedDoctors = 0;
   let existingDoctors = 0;
 
+  const doctorByName = new Map();
+
   for (const doc of SEED_DOCTORS) {
     const result = await Doctor.updateOne(
       { name: doc.name, specialization: doc.specialization },
@@ -49,9 +51,16 @@ async function seedDatabase() {
     } else {
       existingDoctors += 1;
     }
+    const doctorRecord = await Doctor.findOne({
+      name: doc.name,
+      specialization: doc.specialization
+    });
+    if (doctorRecord) {
+      doctorByName.set(doc.name, doctorRecord._id);
+    }
   }
 
-  // Idempotently seed clinic doctor login accounts for testing doctor-only routes
+  // Idempotently seed clinic doctor login accounts linked to their Doctor profile
   const doctorAccounts = [
     {
       name: 'Dr. Ananya Sharma',
@@ -77,6 +86,7 @@ async function seedDatabase() {
 
   const hashedDoctorPassword = await bcrypt.hash('Doctor@123', 10);
   for (const acc of doctorAccounts) {
+    const linkedDoctorId = doctorByName.get(acc.name) || null;
     const existingDoctorUser = await User.findOne({ email: acc.email });
     if (!existingDoctorUser) {
       await User.create({
@@ -84,11 +94,18 @@ async function seedDatabase() {
         email: acc.email,
         password: hashedDoctorPassword,
         phone: acc.phone,
-        role: 'doctor'
+        role: 'doctor',
+        doctorId: linkedDoctorId
       });
       console.log(`[SEED] Created doctor account: ${acc.email}`);
     } else {
-      console.log(`[SEED] Doctor account already exists: ${acc.email}`);
+      if (!existingDoctorUser.doctorId || existingDoctorUser.doctorId.toString() !== String(linkedDoctorId)) {
+        existingDoctorUser.doctorId = linkedDoctorId;
+        await existingDoctorUser.save();
+        console.log(`[SEED] Linked doctor account to profile: ${acc.email}`);
+      } else {
+        console.log(`[SEED] Doctor account already exists: ${acc.email}`);
+      }
     }
   }
 

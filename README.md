@@ -164,9 +164,9 @@ Measured directly from `npm run build` (`vite build`) before and after applying 
 | Build Variant | Main JS Bundle | Gzip Size | Separate `DoctorPanel` Chunk |
 | --- | --- | --- | --- |
 | Baseline (Eager import, initial UI) | `index-Dymz_T5J.js` — **183.99 kB** | 58.61 kB | None (bundled in main chunk) |
-| After `React.lazy` + `Suspense` | `index-HGzmXWFA.js` — **186.32 kB** | 59.58 kB | `DoctorPanel-BLDKYmYG.js` — **9.02 kB** (gzip: 2.84 kB) |
+| After `React.lazy` + `Suspense` | `index-DSaoP4An.js` — **186.32 kB** | 59.58 kB | `DoctorPanel-D9iJosuY.js` — **7.42 kB** (gzip: 2.38 kB) |
 
-`dist/index.html` references only `index-HGzmXWFA.js`, so `DoctorPanel-BLDKYmYG.js` is requested only when an authenticated `doctor` user navigates to `/doctor`.
+`dist/index.html` references only `index-DSaoP4An.js`, so `DoctorPanel-D9iJosuY.js` is requested only when an authenticated `doctor` user navigates to `/doctor`.
 
 ## 13. Cache MISS / HIT Measurement (Task 5B)
 

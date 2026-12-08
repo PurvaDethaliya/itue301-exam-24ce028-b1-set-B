@@ -31,6 +31,11 @@ const userSchema = new mongoose.Schema(
         message: 'Role must be patient, doctor, or admin'
       },
       default: 'patient'
+    },
+    doctorId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Doctor',
+      default: null
     }
   },
   {

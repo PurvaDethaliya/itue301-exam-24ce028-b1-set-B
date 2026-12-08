@@ -2,8 +2,21 @@ const crypto = require('crypto');
 const mongoose = require('mongoose');
 const Appointment = require('../models/Appointment');
 const Doctor = require('../models/Doctor');
+const User = require('../models/User');
 const appointmentEvents = require('../events/appointmentEvents');
 const { NEXT_APPOINTMENT_STATUS } = require('../utils/constants');
+
+/**
+ * Resolves the authenticated doctor's Doctor document ID from req.user.id.
+ * Never trusts any doctorId supplied by the client.
+ */
+async function resolveAuthenticatedDoctorId(req) {
+  const userRecord = await User.findById(req.user.id).select('role doctorId');
+  if (!userRecord || userRecord.role !== 'doctor' || !userRecord.doctorId) {
+    return null;
+  }
+  return userRecord.doctorId;
+}
 
 /**
  * Generates a unique MediSlot appointment number (e.g. MS1733660000123482).
@@ -114,11 +127,19 @@ async function getMyAppointments(req, res, next) {
 
 /**
  * GET /api/v1/appointments
- * Doctor-only endpoint returning clinic appointments for status management in DoctorPanel.
+ * Doctor-only endpoint returning only appointments belonging to the authenticated doctor.
  */
 async function getClinicAppointments(req, res, next) {
   try {
-    const appointments = await Appointment.find({})
+    const authenticatedDoctorId = await resolveAuthenticatedDoctorId(req);
+    if (!authenticatedDoctorId) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: authenticated user is not linked to a doctor profile'
+      });
+    }
+
+    const appointments = await Appointment.find({ doctorId: authenticatedDoctorId })
       .sort({ date: -1, timeSlot: 1, createdAt: -1 })
       .populate('doctorId', 'name specialization')
       .populate('patientId', 'name email');
@@ -185,11 +206,19 @@ async function cancelAppointment(req, res, next) {
 
 /**
  * PATCH /api/v1/appointments/:id/status
- * Doctor-only endpoint enforcing forward-only transitions:
+ * Doctor-only endpoint verifying appointment ownership and enforcing forward-only transitions:
  * booked -> checked-in -> in-consultation -> completed
  */
 async function updateAppointmentStatus(req, res, next) {
   try {
+    const authenticatedDoctorId = await resolveAuthenticatedDoctorId(req);
+    if (!authenticatedDoctorId) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: authenticated user is not linked to a doctor profile'
+      });
+    }
+
     const { id } = req.params;
     if (!mongoose.isValidObjectId(id)) {
       return res.status(400).json({
@@ -203,6 +232,13 @@ async function updateAppointmentStatus(req, res, next) {
       return res.status(404).json({
         success: false,
         message: 'Appointment not found'
+      });
+    }
+
+    if (appointment.doctorId.toString() !== authenticatedDoctorId.toString()) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: you can only update appointments assigned to you'
       });
     }
 
